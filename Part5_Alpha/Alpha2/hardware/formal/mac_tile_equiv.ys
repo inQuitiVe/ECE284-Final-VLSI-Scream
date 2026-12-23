@@ -1,0 +1,12 @@
+# Proves that the zero-gated tile (Alpha2) and the plain tile (Part 1) are equal in every cycle for every input.
+# Run in Part5_Alpha/Alpha2/hardware:  yosys formal/mac_tile_equiv.ys
+read_verilog ../../../Part1_Vanilla/hardware/verilog/Mac/mac.v ../../../Part1_Vanilla/hardware/verilog/Mac/mac_tile.v
+hierarchy -top mac_tile; proc; flatten; opt_clean; rename mac_tile gold; design -stash G
+read_verilog src/Mac/mac.v src/Mac/mac_tile.v
+hierarchy -top mac_tile; proc; flatten; opt_clean; rename mac_tile gate; design -stash T
+design -copy-from G -as gold gold; design -copy-from T -as gate gate
+# The blacklist holds the operand register and the multiplier nets: they differ by design while a zero is held.
+equiv_make -blacklist formal/blacklist.txt gold gate eq
+hierarchy -top eq; opt_clean
+equiv_simple -undef -seq 2; equiv_induct -undef -seq 4
+equiv_status -assert
