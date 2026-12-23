@@ -137,7 +137,7 @@ pip install numpy
 
 ```bash
 git clone <repository-url>
-cd ECE284-Final-VLSI-Scream/Alpha/Alpha1
+cd ECE284-Final-VLSI-Scream/Part5_Alpha/Alpha1
 ```
 
 ### 2. Verify Installation

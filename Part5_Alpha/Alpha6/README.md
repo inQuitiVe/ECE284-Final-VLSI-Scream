@@ -13,7 +13,7 @@ The `ActivationFunction` module provides a unified interface that supports all f
 - **Multiple Activation Functions**: ReLU, ELU, LeakyReLU, and GELU
 - **Rounded to the Nearest Integer**: Every output equals the function value rounded to an integer
 - **Reconfigurable at Runtime**: Switch activation functions via `act_func_mode` signal
-- **2-bit and 4-bit Activations**: Both run in WS dataflow
+- **All Four Array Modes**: 4-bit and 2-bit activations, in Weight Stationary (WS) and Output Stationary (OS) dataflow
 
 ## Activation Functions
 
@@ -35,7 +35,8 @@ All four functions have the form `f(x) = max(x, 0) - g(|x|)`:
 ```
 Alpha6/
 ├── src/
-│   ├── core_tb.v              # Testbench of the full core
+│   ├── core_tb.v              # Testbench of the full core in WS mode
+│   ├── core_tb_os.v           # Testbench of the full core in OS mode
 │   ├── activation_tb.v        # Test of ActivationFunction.v with every 16-bit input
 │   ├── core.v                 # Top-level core module
 │   ├── corelet.v              # Corelet module
@@ -50,9 +51,12 @@ Alpha6/
 ├── golden/
 │   ├── make_activation_table.py   # Prints the tables of ActivationFunction.v
 │   ├── make_activation_golden.py  # Generates the expected outputs with PyTorch
-│   ├── ws2bit/                # WS mode, 2-bit test data
-│   └── ws4bit/                # WS mode, 4-bit test data
-├── filelist                   # Verilog file list
+│   ├── ws2bit/                # WS mode, 2-bit test data, and the expected outputs of both dataflows
+│   ├── ws4bit/                # WS mode, 4-bit test data, and the expected outputs of both dataflows
+│   ├── os2bit/                # OS mode, 2-bit activations and weights
+│   └── os4bit/                # OS mode, 4-bit activations and weights
+├── filelist                   # Verilog file list for WS mode
+├── filelist_os                # Verilog file list for OS mode
 └── Makefile                   # Build system with activation function modes
 ```
 
@@ -69,9 +73,8 @@ make [target]
 
 The Makefile supports all combinations of:
 - **Activation bit-width**: 2-bit or 4-bit
+- **Dataflow mode**: Weight Stationary (WS) or Output Stationary (OS)
 - **Activation function**: ReLU, ELU, LeakyReLU, or GELU
-
-All of them run in Weight Stationary (WS) dataflow. The Makefile also has `os_*` targets for Output Stationary (OS) dataflow. They do not pass, because `core_tb.v` of this folder drives WS data only.
 
 #### Vanilla Modes (4-bit activation, WS mode)
 
@@ -102,6 +105,20 @@ All of them run in Weight Stationary (WS) dataflow. The Makefile also has `os_*`
 - **`act_2b_leaky`**: 2-bit, LeakyReLU
 - **`act_2b_gelu`**: 2-bit, GELU
 
+#### OS Vanilla Modes (4-bit activation, OS mode)
+
+- **`os_vanilla`**: OS mode, ReLU
+- **`os_vanilla_elu`**: OS mode, ELU
+- **`os_vanilla_leaky`**: OS mode, LeakyReLU
+- **`os_vanilla_gelu`**: OS mode, GELU
+
+#### OS 2-bit Modes (2-bit activation, OS mode)
+
+- **`os_2b`**: OS mode, 2-bit, ReLU
+- **`os_2b_elu`**: OS mode, 2-bit, ELU
+- **`os_2b_leaky`**: OS mode, 2-bit, LeakyReLU
+- **`os_2b_gelu`**: OS mode, 2-bit, GELU
+
 #### Utility Commands
 
 - **`activation`**: Test `ActivationFunction.v` alone with every 16-bit input
@@ -109,7 +126,7 @@ All of them run in Weight Stationary (WS) dataflow. The Makefile also has `os_*`
   make activation
   ```
 
-- **`all`**: Run `activation` and the eight WS modes
+- **`all`**: Run `activation` and all 16 modes
   ```bash
   make all
   ```
@@ -141,10 +158,19 @@ All of them run in Weight Stationary (WS) dataflow. The Makefile also has `os_*`
 | `act_2b_elu` | 2-bit | WS | ELU |
 | `act_2b_leaky` | 2-bit | WS | LeakyReLU |
 | `act_2b_gelu` | 2-bit | WS | GELU |
+| `os_vanilla` | 4-bit | OS | ReLU |
+| `os_vanilla_elu` | 4-bit | OS | ELU |
+| `os_vanilla_leaky` | 4-bit | OS | LeakyReLU |
+| `os_vanilla_gelu` | 4-bit | OS | GELU |
+| `os_2b` | 2-bit | OS | ReLU |
+| `os_2b_elu` | 2-bit | OS | ELU |
+| `os_2b_leaky` | 2-bit | OS | LeakyReLU |
+| `os_2b_gelu` | 2-bit | OS | GELU |
 
 ### Compilation Flags
 
 - **`-DACT_2BIT`**: Enable 2-bit activation mode
+- **`-DIS_OS`**: Enable Output Stationary dataflow, with `filelist_os`
 - **`-DACT_FUNC_ELU`**: Select ELU activation function
 - **`-DACT_FUNC_LEAKY`**: Select LeakyReLU activation function
 - **`-DACT_FUNC_GELU`**: Select GELU activation function
@@ -166,14 +192,16 @@ The `ActivationFunction` module (`src/SFU/ActivationFunction.v`) provides:
 | `make activation` | All 65,536 inputs for each function, and for ELU and GELU also all 8 values of `act_lsb`, against the function computed in floating point | 0 wrong outputs |
 | `make vanilla`, `vanilla_elu`, `vanilla_leaky`, `vanilla_gelu` | Full core, 4-bit test tile, against PyTorch | 16 of 16 output positions match in each mode |
 | `make act_2b`, `act_2b_elu`, `act_2b_leaky`, `act_2b_gelu` | Full core, 2-bit test tile, against PyTorch | 16 of 16 match in each mode |
+| `make os_vanilla`, `os_vanilla_elu`, `os_vanilla_leaky`, `os_vanilla_gelu` | Full core in OS, 4-bit test tile, against PyTorch | 8 of 8 match in each mode |
+| `make os_2b`, `os_2b_elu`, `os_2b_leaky`, `os_2b_gelu` | Full core in OS, 2-bit test tile, against PyTorch | 8 of 8 match in each mode |
 
-Icarus Verilog 13 and Synopsys VCS L-2016.06 give the same results.
+An OS pass computes the first 8 output positions of the WS tile, so both dataflows use the same expected outputs. Icarus Verilog 13 and Synopsys VCS L-2016.06 give the same results.
 
 In the 2-bit tile, one psum step is worth 2.46. ELU and GELU then round to the same integers as ReLU, so only `make activation` and the 4-bit tile tell these functions apart.
 
 ## Golden Data
 
-`golden/make_activation_golden.py` applies the PyTorch functions to the psums before activation and writes `out_leaky.txt`, `out_elu.txt` and `out_gelu.txt` in both data folders. It uses the learned step of the tested layer, and the hardware uses the nearest power of two:
+`golden/make_activation_golden.py` applies the PyTorch functions to the psums before activation and writes `out_leaky.txt`, `out_elu.txt` and `out_gelu.txt` in `ws4bit` and `ws2bit`. It uses the learned step of the tested layer, and the hardware uses the nearest power of two:
 
 | Data | Learned step | Hardware step |
 |---|---|---|
@@ -186,11 +214,11 @@ The files `output_elu.txt`, `output_leaky.txt` and `output_gelu.txt` in `ws2bit`
 
 ## Integration
 
-The `ActivationFunction` module is integrated into the SFU:
+The core is the reconfigurable array of Part 3. The `ActivationFunction` module is integrated into its SFU:
 - Replaces the original `ReLU` module instances
-- Adds the inputs `act_func_mode` and `act_lsb`, which the testbench drives
+- Adds the inputs `act_func_mode` and `act_lsb`, which the testbenches drive
 
 ## Notes
 
 - All activation functions are quantized to 16-bit signed integers
-- The testbench sets the activation function at compile time (via Makefile)
+- The testbenches set the activation function at compile time (via Makefile)

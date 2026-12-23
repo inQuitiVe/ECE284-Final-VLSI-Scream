@@ -1,0 +1,206 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,booktabs,graphicx,microtype}
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\begin{document}
+
+\title{ECE284 -- Final Project Report\\ A Reconfigurable Systolic Array for\\ 2-Bit and 4-Bit CNN Inference}
+\author{\IEEEauthorblockN{Chi-Han Chiu, Gary (Kai-Jui) Weng, Yun-Chen Tsai, Bing-Cheng Chiang, Yufan Wang}
+\IEEEauthorblockA{Department of Electrical and Computer Engineering,\\
+University of California, San Diego, United States\\
+\{c8chiu, gweng, yut037, b1chiang, yufanw\}@ucsd.edu}}
+\maketitle
+
+\begin{abstract}
+A systolic array built for 4-bit operands gains no speed when a network tolerates 2-bit activations. We present an $8\times8$ array whose processing elements split each $4\,\mathrm{b}\times4\,\mathrm{b}$ multiplication into two $2\,\mathrm{b}\times4\,\mathrm{b}$ products. The products form one 4-bit multiply-accumulate (MAC) operation or two 2-bit MACs per cycle, in either a weight-stationary (WS) or an output-stationary (OS) dataflow. On a tile of a quantized VGG16 layer, 2-bit mode raises throughput over 4-bit mode by $2.0\times$ in OS and $1.69\times$ in WS, and all four modes match PyTorch bit for bit. On a Cyclone~10~GX FPGA, supporting all four modes costs 7.6\% more LUTs, 6.7\% more DSPs, and 12.2\% more power than a fixed WS 4-bit design. On CIFAR-10, the 2-bit models are 1.1 to 1.5 percentage points less accurate than the 4-bit models.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Systolic array, quantization, reconfigurable architecture, dataflow, FPGA acceleration.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Systolic arrays accelerate convolutional neural networks (CNNs) with a regular grid of processing elements (PEs) that pass data only to their neighbors~\cite{tpu}. Their precision and dataflow, however, are usually fixed at design time, which leaves two bottlenecks. The first bottleneck is precision: a 4-bit multiplier that receives a 2-bit activation still completes one operation per cycle. The second bottleneck is dataflow~\cite{eyeriss}: on a small tile, a WS array spends cycles on weight reloads and on partial sums (psums) that fall outside the output.
+
+To address these bottlenecks, we present an $8\times8$ systolic array that selects both precision and dataflow by configuration signals. Our contributions are:
+\begin{enumerate}
+\item We propose a PE that computes one 4-bit MAC or two 2-bit MACs per cycle on the same multiplier hardware.
+\item We support WS and OS dataflows in the same PE, and OS reaches the peak rate of the array in both precisions.
+\item We design a Summation and Function Unit (SFU) that accumulates psums directly into output addresses, which reduces psum storage by 95.1\%.
+\item We add zero-operand gating, which avoids 89.6\% of the operand register loads on a sparse activation tile.
+\end{enumerate}
+
+\section{Architecture}
+\subsection{Overview}
+Fig.~\ref{fig:core} shows the design. The activation memory (XMEM) feeds the west side of the MAC array through the L0 FIFO, and the output FIFO collects psums from the south side. Weights come from XMEM in WS mode, and from a separate weight memory (WMEM) through the north side in OS mode. Each column of the array computes one output channel. The SFU accumulates the psums in the psum memory (PMEM) and applies the activation function. A tile covers 8 output channels and $6\times6$ input positions, which a $3\times3$ kernel maps to $4\times4$ output positions.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\columnwidth]{figs/hierarchy.pdf}
+\caption{Module hierarchy, with bus widths in bits. The dashed path carries weights in OS mode only. The input \texttt{inst\_w} selects weight loading, execution, or the OS flush, \texttt{is\_os} the dataflow, \texttt{act\_2b\_mode} the precision, and \texttt{kij} is the kernel position.}
+\label{fig:core}
+\end{figure}
+
+\subsection{Precision-Reconfigurable PE}
+Weights have 4 bits in both modes, and the mode sets the precision of the activations. To use the full multiplier at both precisions, each PE splits the 4-bit activation input into a high half $a_h$ and a low half $a_l$, both unsigned 2-bit values, as Bit Fusion does at a finer grain~\cite{bitfusion}. Let $w_h$ and $w_l$ denote the signed 4-bit weights stored for the two halves, $p_{\mathrm{in}}$ the incoming 16-bit psum, and $s$ a shift amount. The PE computes
+\begin{equation}
+p_{\mathrm{out}} = p_{\mathrm{in}} + 2^{s}\, a_h w_h + a_l w_l .
+\label{eq:pe}
+\end{equation}
+In 4-bit mode, $s=2$ and $w_h=w_l$, so the two products form one $4\,\mathrm{b}\times4\,\mathrm{b}$ MAC. In 2-bit mode, $s=0$, and $a_h$ and $a_l$ belong to two different input channels with their own weights, so the PE completes two MACs. Fig.~\ref{fig:pe} shows the datapath. Each activation input thus carries one input channel in 4-bit mode and two in 2-bit mode.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{figs/pe.pdf}
+\caption{One PE in both precisions. The same two multipliers form one 4-bit MAC ($s=2$) or two 2-bit MACs ($s=0$).}
+\label{fig:pe}
+\end{figure}
+
+\subsection{WS and OS Dataflows}
+The two dataflows differ in which operand stays in the PE. In both, activations move from west to east.
+
+In WS, each PE holds its weight, each row receives its own input channels, and psums move from north to south. For every kernel position, the array loads an $8\times8$ weight matrix, or two in 2-bit mode, and then streams all 36 input positions. Only 16 of the 36 positions contribute to the $4\times4$ output for any one kernel position, so 56\% of the MACs produce psums that the SFU discards.
+
+In OS, each PE holds the psum of one output element, and the weight FIFO feeds the weights from the north side while the activations stream in. The eight rows compute eight output positions. The input channels and kernel positions arrive one after another, and the controller issues only the activation--weight pairs that these outputs need. A flush then reads the finished psums out row by row, through a multiplexer in each column. No separate weight load is required.
+
+\subsection{Summation and Function Unit}
+Storing the psum of every input position and kernel position before summation takes $36\times9\times8$ words of 16 bits, or 5.06\,KB. The SFU instead computes the output address of each psum on arrival and accumulates it in place, which needs only the $16\times8$ output words, or 0.25\,KB.
+
+A finite-state machine (FSM) generates the memory addresses and enables (Fig.~\ref{fig:fsm}). In WS, it accumulates the psums of one kernel position, returns to its initial state by a reset for the next, and applies the activation function after the last. In OS, the psums arrive complete, and the SFU only stores them and applies the activation function.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.50\columnwidth]{figs/fsm.png}
+\caption{SFU state machine in WS mode. The indices \texttt{nij}, \texttt{kij}, and \texttt{o\_nij} count input, kernel, and output positions.}
+\label{fig:fsm}
+\end{figure}
+
+An extended SFU reuses this FSM for the layers that follow a convolution in VGG16. Batch normalization is fixed at inference and folds into the convolution as
+\begin{equation}
+w' = \frac{\gamma}{\sqrt{\sigma^2+\epsilon}}\, w, \qquad
+b' = \beta - \frac{\gamma\,\mu}{\sqrt{\sigma^2+\epsilon}},
+\label{eq:bn}
+\end{equation}
+where $\mu$ and $\sigma^2$ are the channel mean and variance, $\gamma$ and $\beta$ the learned scale and offset, and $\epsilon$ a small constant. Both terms are computed offline. The hardware therefore needs only a per-channel bias $b'$, which the SFU adds once, with the psums of the first kernel position. For $2\times2$ max pooling, the SFU reads the outputs window by window (Fig.~\ref{fig:pool}), so one register per channel holds the running maximum and the result overwrites an address that has already been read.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.54\columnwidth]{figs/maxpool.png}
+\caption{Read order for $2\times2$ max pooling. Four consecutive reads cover one pooling window.}
+\label{fig:pool}
+\end{figure}
+
+\subsection{Zero-Operand Gating}
+ReLU sets many activations to zero, and multiplying by zero only passes the psum through. We therefore extend the WS 4-bit PE with a 1-bit flag. When a zero arrives, the flag is set, the operand register keeps its old value, and the multiplier inputs do not toggle. The PE then outputs $p_{\mathrm{in}}$ and forwards a zero to its neighbor.
+
+\section{Results}
+\subsection{Setup}
+We train VGG16~\cite{vgg} on CIFAR-10 with quantization-aware training. Weights use 4 bits, activations use 4 or 2 bits, and the first convolution and the classifier stay in floating point. The clipping range $\alpha$ of each quantizer is learned~\cite{pact}, and gradients pass through the rounding step unchanged~\cite{ste}. The second convolution of the fourth block is narrowed to match the array, to $8\times8$ channels in the 4-bit models and $16\times16$ in the 2-bit models. The \emph{Standard} models omit batch normalization after this layer, and the \emph{Full BN} models keep it after every convolution. The quantized activations, weights, and outputs of this layer are the test vectors for the RTL.
+
+\subsection{Functional Correctness}
+Table~\ref{tab:verif} lists the RTL tests, which cover one tile. Every tested output of all four modes equals the PyTorch result bit for bit. To test reconfiguration, one instance of the core also runs the modes back to back in 13 runs that contain each of the 12 possible mode changes once, with a reset before each run. For the gated PE, sequential equivalence checking in Yosys also proves that its outputs equal those of the ungated PE in every cycle for all inputs.
+
+\begin{table}[t]
+\caption{RTL Verification (8 Channels per Output Position)}
+\label{tab:verif}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llc@{}}
+\toprule
+Design under test & Reference & Matches\\
+\midrule
+WS, 4-bit & PyTorch & 16 of 16\\
+WS, 2-bit & PyTorch & 16 of 16\\
+OS, 4-bit & PyTorch & 8 of 8\\
+OS, 2-bit & PyTorch & 8 of 8\\
+Mode changes, 13 runs on one core & PyTorch & all\\
+Four activation functions in all modes & PyTorch & all\\
+WS, 4-bit, zero gating & PyTorch & 16 of 16\\
+SFU, max pooling, zero and nonzero bias & Software model & 4 of 4 each\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Throughput}
+Table~\ref{tab:thr} compares the four modes over one array pass, which yields all 16 output positions of the tile in WS and 8 in OS. We count the cycles in which the core loads weights or feeds activations, without resets and array fill and drain, and only the MACs that contribute to an output. The peak rate is 64 MACs per cycle at 4 bits and 128 at 2 bits.
+
+\begin{table}[t]
+\caption{Throughput per Array Pass}
+\label{tab:thr}
+\centering
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Mode & Load & Execute & Useful & MACs per & Share\\
+ & cycles & cycles & MACs & cycle & of peak\\
+\midrule
+WS, 4-bit & 72 & 324 & 9,216 & 23.3 & 36\%\\
+WS, 2-bit & 144 & 324 & 18,432 & 39.4 & 31\%\\
+OS, 4-bit & 0 & 72 & 4,608 & 64.0 & 100\%\\
+OS, 2-bit & 0 & 72 & 9,216 & 128.0 & 100\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In OS, 2-bit mode delivers the full $2.0\times$ of the split multiplier. In WS, the gain is $1.69\times$, because each PE loads two weights instead of one. Dataflow matters even more than precision on this tile: at 4 bits, OS completes $2.75\times$ as many useful MACs per cycle as WS, since it neither reloads weights nor computes psums outside the output. Both WS overheads shrink on larger tiles. With a $3\times3$ kernel, the useful share of an $n\times n$ input is $((n-2)/n)^2$, so WS approaches the peak rate as tiles grow.
+
+\subsection{Accuracy}
+Table~\ref{tab:acc} shows the accuracy of the quantized models. The 2-bit models are 1.1 (Standard) and 1.5 points (Full BN) below the 4-bit models.
+
+\begin{table}[t]
+\caption{VGG16 Accuracy on the CIFAR-10 Test Set}
+\label{tab:acc}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Activation precision & Standard & Full BN\\
+\midrule
+4-bit & 91.51\% & 92.09\%\\
+2-bit & 90.44\% & 90.60\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Hardware Cost}
+We synthesize two designs for an Intel Cyclone~10~GX FPGA with Quartus Prime: a \emph{Vanilla} array with fixed WS dataflow and 4-bit activations, and the \emph{Mixed} array with all four modes. Table~\ref{tab:fpga} shows that all four modes together cost at most 7.6\% of any logic resource and 12.2\% of power, and that both designs run at 125\,MHz. The Mixed PE replaces the $4\,\mathrm{b}\times4\,\mathrm{b}$ multiplier with two $2\,\mathrm{b}\times4\,\mathrm{b}$ multipliers. At the same clock, the Mixed array completes $1.69\times$ (WS, 2-bit) to $5.5\times$ (OS, 2-bit) as many useful MACs per cycle as the Vanilla array.
+
+\begin{table}[t]
+\caption{Synthesis Results on Cyclone 10 GX}
+\label{tab:fpga}
+\centering
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Metric & Vanilla & Mixed & Change\\
+\midrule
+Clock frequency (MHz) & 125 & 125 & --\\
+Registers & 12,155 & 12,667 & +4.2\%\\
+DSP blocks & 60 & 64 & +6.7\%\\
+LUTs & 8,424 & 9,062 & +7.6\%\\
+Data path delay (ns) & 7.571 & 7.205 & $-$4.8\%\\
+Total power (mW) & 1,119.85 & 1,256.20 & +12.2\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Zero-Operand Gating}
+In the 4-bit test tile, 89.6\% of the activations are zero. Gating reduces the operand register loads of the array from 20,736 to 2,160, which is the same 89.6\%. The operand bits that toggle fall by only 36\%, from 6,168 to 3,931, because 94\% of the zeros in the activation stream follow another zero and cause no toggle even without gating. Gating therefore reduces register clocking far more than data switching, and sparsity alone overstates the latter.
+
+\section{Extensions}
+Two modules extend the design beyond the VGG16 layer. A serial Huffman decoder restores compressed activation symbols at one bit per cycle and is tested as a stand-alone module. The activation unit adds LeakyReLU, ELU, and GELU, the last two with a 32-entry table each. For every 16-bit psum, its output is the function value rounded to the nearest integer. In software, the same training flow also quantizes a ConvNeXt~\cite{convnext} model with 3.50\,M parameters.
+
+\section{Conclusion}
+We present a systolic array whose PEs compute one 4-bit or two 2-bit MACs per cycle on the same multipliers, in WS or OS dataflow. The 2-bit mode raises throughput over 4-bit mode by $2.0\times$ in OS and $1.69\times$ in WS, and all four modes match PyTorch bit for bit. Supporting them adds 12.2\% power to a fixed WS 4-bit design. The results also show that dataflow must match the tile size: on a $6\times6$ tile, every OS execution cycle does useful work in every PE, while WS reaches about a third of the peak rate.
+
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}
+\bibitem{tpu} N.~P. Jouppi \emph{et al.}, ``In-datacenter performance analysis of a tensor processing unit,'' in \emph{Proc. ISCA}, 2017, pp. 1--12.
+\bibitem{eyeriss} Y.-H. Chen, J.~Emer, and V.~Sze, ``Eyeriss: A spatial architecture for energy-efficient dataflow for convolutional neural networks,'' in \emph{Proc. ISCA}, 2016, pp. 367--379.
+\bibitem{bitfusion} H.~Sharma \emph{et al.}, ``Bit Fusion: Bit-level dynamically composable architecture for accelerating deep neural networks,'' in \emph{Proc. ISCA}, 2018, pp. 764--775.
+\bibitem{vgg} K.~Simonyan and A.~Zisserman, ``Very deep convolutional networks for large-scale image recognition,'' arXiv:1409.1556, 2014.
+\bibitem{pact} J.~Choi \emph{et al.}, ``PACT: Parameterized clipping activation for quantized neural networks,'' arXiv:1805.06085, 2018.
+\bibitem{ste} Y.~Bengio, N.~L\'eonard, and A.~Courville, ``Estimating or propagating gradients through stochastic neurons for conditional computation,'' arXiv:1308.3432, 2013.
+\bibitem{convnext} Z.~Liu \emph{et al.}, ``A ConvNet for the 2020s,'' arXiv:2201.03545, 2022.
+\end{thebibliography}
+\end{document}

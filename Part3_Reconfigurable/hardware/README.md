@@ -14,23 +14,26 @@ Part 3 extends Part 2 by adding **Output Stationary (OS) dataflow** support in a
 ## Directory Structure
 
 ```
-Part3/
-├── src/                 # Verilog source code
-│   ├── core_tb.v       # Testbench
+Part3_Reconfigurable/hardware/
+├── verilog/             # Verilog source code
+│   ├── core_tb.v       # Testbench for WS mode
+│   ├── core_tb_os.v    # Testbench for OS mode
+│   ├── core_tb_switch.v # All mode changes on one core
 │   ├── core.v          # Top-level core module
 │   ├── corelet.v       # Corelet (MAC array + FIFOs)
-│   ├── mac/            # MAC array modules
+│   ├── Mac/            # MAC array modules
 │   ├── SFU/            # Summation and Function Unit
-│   ├── fifo/           # FIFO modules (L0, OFIFO)
-│   └── sram/           # SRAM modules
-├── golden/             # Test data files
+│   ├── FIFO/           # FIFO modules (L0, IFIFO, OFIFO)
+│   └── SRAM/           # SRAM modules
+├── datafiles/          # Test data files
 │   ├── ws2bit/         # WS mode, 2-bit activation data
 │   ├── ws4bit/         # WS mode, 4-bit activation data
 │   ├── os2bit/         # OS mode, 2-bit activation data
 │   └── os4bit/         # OS mode, 4-bit activation data
 ├── sim/
-│   ├── filelist        # OS mode file list (default)
-│   └── filelist_ws     # WS mode file list
+│   ├── filelist        # OS mode file list
+│   ├── filelist_ws     # WS mode file list
+│   └── filelist_switch # File list of the mode-switching test
 └── Makefile            # Build system
 ```
 
@@ -48,7 +51,7 @@ Part3/
 ### Basic Commands
 
 ```bash
-cd Part3
+cd Part3_Reconfigurable/hardware
 make [target]
 ```
 
@@ -56,24 +59,9 @@ make [target]
 
 #### Vanilla Modes (4-bit activation, WS mode)
 
-- **`vanilla`** (default): 4-bit activation, Weight Stationary, ReLU
+- **`vanilla`**: 4-bit activation, Weight Stationary, ReLU
   ```bash
   make vanilla
-  ```
-
-- **`vanilla_elu`**: 4-bit activation, Weight Stationary, ELU
-  ```bash
-  make vanilla_elu
-  ```
-
-- **`vanilla_leaky`**: 4-bit activation, Weight Stationary, LeakyReLU
-  ```bash
-  make vanilla_leaky
-  ```
-
-- **`vanilla_gelu`**: 4-bit activation, Weight Stationary, GELU
-  ```bash
-  make vanilla_gelu
   ```
 
 #### 2-bit Activation Modes (WS mode)
@@ -83,41 +71,11 @@ make [target]
   make act_2b
   ```
 
-- **`act_2b_elu`**: 2-bit activation, Weight Stationary, ELU
-  ```bash
-  make act_2b_elu
-  ```
-
-- **`act_2b_leaky`**: 2-bit activation, Weight Stationary, LeakyReLU
-  ```bash
-  make act_2b_leaky
-  ```
-
-- **`act_2b_gelu`**: 2-bit activation, Weight Stationary, GELU
-  ```bash
-  make act_2b_gelu
-  ```
-
 #### OS Vanilla Modes (4-bit activation, OS mode)
 
 - **`os_vanilla`**: 4-bit activation, Output Stationary, ReLU
   ```bash
   make os_vanilla
-  ```
-
-- **`os_vanilla_elu`**: 4-bit activation, Output Stationary, ELU
-  ```bash
-  make os_vanilla_elu
-  ```
-
-- **`os_vanilla_leaky`**: 4-bit activation, Output Stationary, LeakyReLU
-  ```bash
-  make os_vanilla_leaky
-  ```
-
-- **`os_vanilla_gelu`**: 4-bit activation, Output Stationary, GELU
-  ```bash
-  make os_vanilla_gelu
   ```
 
 #### OS 2-bit Modes (2-bit activation, OS mode)
@@ -127,26 +85,16 @@ make [target]
   make os_2b
   ```
 
-- **`os_2b_elu`**: 2-bit activation, Output Stationary, ELU
-  ```bash
-  make os_2b_elu
-  ```
-
-- **`os_2b_leaky`**: 2-bit activation, Output Stationary, LeakyReLU
-  ```bash
-  make os_2b_leaky
-  ```
-
-- **`os_2b_gelu`**: 2-bit activation, Output Stationary, GELU
-  ```bash
-  make os_2b_gelu
-  ```
-
 #### Utility Commands
 
-- **`all`**: Run all vanilla test modes sequentially
+- **`all`** (default): Run all four modes sequentially
   ```bash
   make all
+  ```
+
+- **`switch`**: Run all 12 changes between the four modes on one core instance
+  ```bash
+  make switch
   ```
 
 - **`clean`**: Remove compiled files and VCD waveforms
@@ -169,62 +117,49 @@ make [target]
 | Target | Activation | Dataflow | Activation Function |
 |--------|-----------|----------|-------------------|
 | `vanilla` | 4-bit | WS | ReLU |
-| `vanilla_elu` | 4-bit | WS | ELU |
-| `vanilla_leaky` | 4-bit | WS | LeakyReLU |
-| `vanilla_gelu` | 4-bit | WS | GELU |
 | `act_2b` | 2-bit | WS | ReLU |
-| `act_2b_elu` | 2-bit | WS | ELU |
-| `act_2b_leaky` | 2-bit | WS | LeakyReLU |
-| `act_2b_gelu` | 2-bit | WS | GELU |
 | `os_vanilla` | 4-bit | OS | ReLU |
-| `os_vanilla_elu` | 4-bit | OS | ELU |
-| `os_vanilla_leaky` | 4-bit | OS | LeakyReLU |
-| `os_vanilla_gelu` | 4-bit | OS | GELU |
 | `os_2b` | 2-bit | OS | ReLU |
-| `os_2b_elu` | 2-bit | OS | ELU |
-| `os_2b_leaky` | 2-bit | OS | LeakyReLU |
-| `os_2b_gelu` | 2-bit | OS | GELU |
 
 ### Compilation Flags
 
 The Makefile uses the following compilation flags:
 - **`-DACT_2BIT`**: Enable 2-bit activation mode
 - **`-DIS_OS`**: Enable Output Stationary dataflow mode
-- **`-DACT_FUNC_ELU`**: Use ELU activation function
-- **`-DACT_FUNC_LEAKY`**: Use LeakyReLU activation function
-- **`-DACT_FUNC_GELU`**: Use GELU activation function
 
 ## Manual Compilation
 
-Example manual compilation commands:
+The file lists use paths relative to `sim/`:
 
 ```bash
+cd sim
+
 # 4-bit, WS, ReLU (vanilla)
-iverilog -f sim/filelist_ws -o compiled
+iverilog -f filelist_ws -o compiled
 vvp compiled
 
 # 2-bit, WS, ReLU
-iverilog -DACT_2BIT -f sim/filelist_ws -o compiled
+iverilog -DACT_2BIT -f filelist_ws -o compiled
 vvp compiled
 
 # 4-bit, OS, ReLU
-iverilog -DIS_OS -f sim/filelist -o compiled
+iverilog -DIS_OS -f filelist -o compiled
 vvp compiled
 
-# 2-bit, OS, ELU
-iverilog -DACT_2BIT -DIS_OS -DACT_FUNC_ELU -f sim/filelist -o compiled
+# 2-bit, OS, ReLU
+iverilog -DACT_2BIT -DIS_OS -f filelist -o compiled
 vvp compiled
 ```
 
 ## Test Data Organization
 
 Test data is organized by mode:
-- **`golden/ws4bit/`**: Weight Stationary, 4-bit activation
-- **`golden/ws2bit/`**: Weight Stationary, 2-bit activation
-- **`golden/os4bit/`**: Output Stationary, 4-bit activation
-- **`golden/os2bit/`**: Output Stationary, 2-bit activation
+- **`datafiles/ws4bit/`**: Weight Stationary, 4-bit activation
+- **`datafiles/ws2bit/`**: Weight Stationary, 2-bit activation
+- **`datafiles/os4bit/`**: Output Stationary, 4-bit activation
+- **`datafiles/os2bit/`**: Output Stationary, 2-bit activation
 
-The testbench automatically selects the correct golden data based on the compilation flags.
+The testbench automatically selects the correct test data based on the compilation flags.
 
 ## Dataflow Modes
 
@@ -241,6 +176,6 @@ The testbench automatically selects the correct golden data based on the compila
 ## Notes
 
 - Part 3 provides full reconfigurability for both SIMD and dataflow modes
-- All activation functions (ReLU, ELU, LeakyReLU, GELU) are available in all modes
+- The activation function is ReLU. LeakyReLU, ELU and GELU are in [`Alpha6`](../../Part5_Alpha/Alpha6/README.md)
 - The testbench automatically configures based on Makefile target selection
 

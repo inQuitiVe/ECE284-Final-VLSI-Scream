@@ -8,8 +8,9 @@ module corelet #(
   input  reset,
 
   // high level instructions from TB
-  input [1:0]            inst_w,
+  input [2:0]            inst_w,
   input [row*bw-1:0]    vector_data_in,
+  input [2*row*bw-1:0]  weight_in,
 
   // PSUM mem
   input  [psum_bw*col-1:0] Q_pmem,
@@ -33,11 +34,11 @@ module corelet #(
 
 
   // L0fifo ctrl signal
-  reg [1:0] inst_w_D1, inst_w_D2;
+  reg [2:0] inst_w_D1, inst_w_D2;
   always @ (posedge clk) begin
     if (reset) begin
-      inst_w_D1 <= 2'b00;
-      inst_w_D2 <= 2'b00;
+      inst_w_D1 <= 3'b000;
+      inst_w_D2 <= 3'b000;
     end
     else begin
       inst_w_D1 <= inst_w;  // start reading out data after writing
@@ -52,6 +53,16 @@ module corelet #(
   wire [col*psum_bw-1:0] ofifo_data_out;      // connect to SFU
   wire [col-1:0]         ofifo_wr;            // connect to mac_array.valid
   wire                   ofifo_valid;        // self connected to ofifo.rd, i.e. no latency
+  wire [2*row*bw-1:0] mac_array_weight_raw;
+
+  wire [psum_bw*col-1:0]  mac_array_weight_in;
+
+  genvar i;
+  generate
+    for (i = 0; i < row; i = i + 1) begin
+      assign mac_array_weight_in[i*psum_bw +: psum_bw] = is_os ? {8'b0, mac_array_weight_raw[i*2*bw +: 2*bw]}: {(psum_bw){1'b0}};
+    end
+  endgenerate
 
 
   l0 #(.bw(bw), .row(row)) L0fifo_instance (
@@ -59,8 +70,19 @@ module corelet #(
     .reset   (reset                   ),
     .in      (vector_data_in          ),
     .out     (mac_array_data_in       ),
-    .rd      (|inst_w_D1              ),  // start reading out data after writing
-    .wr      (|inst_w                ),  // either kernel_load or execution, capture data
+    .rd      (inst_w_D1[1]|inst_w_D1[0]              ),  // start reading out data after writing
+    .wr      (inst_w[1]|inst_w[0]                ),  // either kernel_load or execution, capture data
+    .o_full  (                        ),
+    .o_ready (                        )
+  );
+
+  ififo #(.bw(2*bw), .row(row)) ififo_instance (
+    .clk     (clk                     ),
+    .reset   (reset                   ),
+    .in      (weight_in          ),
+    .out     (mac_array_weight_raw       ),
+    .rd      (inst_w_D1[1]|inst_w_D1[0]              ),  // start reading out data after writing
+    .wr      (inst_w[1]|inst_w[0]                ),  // either kernel_load or execution, capture data
     .o_full  (                        ),
     .o_ready (                        )
   );
@@ -70,7 +92,7 @@ module corelet #(
     .reset      (reset                   ),
     .out_s      (mac_array_data_out       ),
     .in_w       (mac_array_data_in        ),
-    .in_n       ({(psum_bw*col){1'b0}}    ),
+    .in_n       (mac_array_weight_in    ),
     .inst_w     (inst_w_D2               ),
     .is_os      (is_os                   ),
     .act_2b_mode(act_2b_mode             ),
@@ -81,8 +103,8 @@ module corelet #(
   ofifo #(.bw(psum_bw), .col(col)) ofifo_instance (
     .clk     (clk                     ),
     .reset   (reset                   ),
-    .in      (mac_array_data_out       ),
-    .out     (ofifo_data_out           ),
+    .in      (mac_array_data_out      ),
+    .out     (ofifo_data_out          ),
     .rd      (ofifo_valid             ),
     .wr      (ofifo_wr                ),
     .o_full  (                        ),
@@ -93,6 +115,7 @@ module corelet #(
   SFU #(.psum_bw(psum_bw), .col(col)) SFU_instance (
     .clk          (clk                     ),
     .reset        (reset                   ),
+    .is_os        (is_os                   ),
     // sense signal from ofifo and output ctrl
     .ofifo_valid  (ofifo_valid             ),
     .ofifo_data   (ofifo_data_out           ),
