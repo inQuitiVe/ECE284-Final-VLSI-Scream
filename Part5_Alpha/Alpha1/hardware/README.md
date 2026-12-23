@@ -14,7 +14,7 @@ Part 3 extends Part 2 by adding **Output Stationary (OS) dataflow** support in a
 ## Directory Structure
 
 ```
-Part3/
+Part5_Alpha/Alpha1/hardware/
 ├── src/                 # Verilog source code
 │   ├── core_tb.v       # Testbench
 │   ├── core.v          # Top-level core module
@@ -28,7 +28,8 @@ Part3/
 │   ├── ws4bit/         # WS mode, 4-bit activation data
 │   ├── os2bit/         # OS mode, 2-bit activation data
 │   └── os4bit/         # OS mode, 4-bit activation data
-├── filelist            # Verilog file list
+├── filelist            # WS mode file list
+├── filelist_os         # OS mode file list
 └── Makefile            # Build system
 ```
 
@@ -46,7 +47,7 @@ Part3/
 ### Basic Commands
 
 ```bash
-cd Part3
+cd Part5_Alpha/Alpha1/hardware
 make [target]
 ```
 
@@ -59,41 +60,11 @@ make [target]
   make vanilla
   ```
 
-- **`vanilla_elu`**: 4-bit activation, Weight Stationary, ELU
-  ```bash
-  make vanilla_elu
-  ```
-
-- **`vanilla_leaky`**: 4-bit activation, Weight Stationary, LeakyReLU
-  ```bash
-  make vanilla_leaky
-  ```
-
-- **`vanilla_gelu`**: 4-bit activation, Weight Stationary, GELU
-  ```bash
-  make vanilla_gelu
-  ```
-
 #### 2-bit Activation Modes (WS mode)
 
 - **`act_2b`**: 2-bit activation, Weight Stationary, ReLU
   ```bash
   make act_2b
-  ```
-
-- **`act_2b_elu`**: 2-bit activation, Weight Stationary, ELU
-  ```bash
-  make act_2b_elu
-  ```
-
-- **`act_2b_leaky`**: 2-bit activation, Weight Stationary, LeakyReLU
-  ```bash
-  make act_2b_leaky
-  ```
-
-- **`act_2b_gelu`**: 2-bit activation, Weight Stationary, GELU
-  ```bash
-  make act_2b_gelu
   ```
 
 #### OS Vanilla Modes (4-bit activation, OS mode)
@@ -103,21 +74,6 @@ make [target]
   make os_vanilla
   ```
 
-- **`os_vanilla_elu`**: 4-bit activation, Output Stationary, ELU
-  ```bash
-  make os_vanilla_elu
-  ```
-
-- **`os_vanilla_leaky`**: 4-bit activation, Output Stationary, LeakyReLU
-  ```bash
-  make os_vanilla_leaky
-  ```
-
-- **`os_vanilla_gelu`**: 4-bit activation, Output Stationary, GELU
-  ```bash
-  make os_vanilla_gelu
-  ```
-
 #### OS 2-bit Modes (2-bit activation, OS mode)
 
 - **`os_2b`**: 2-bit activation, Output Stationary, ReLU
@@ -125,24 +81,9 @@ make [target]
   make os_2b
   ```
 
-- **`os_2b_elu`**: 2-bit activation, Output Stationary, ELU
-  ```bash
-  make os_2b_elu
-  ```
-
-- **`os_2b_leaky`**: 2-bit activation, Output Stationary, LeakyReLU
-  ```bash
-  make os_2b_leaky
-  ```
-
-- **`os_2b_gelu`**: 2-bit activation, Output Stationary, GELU
-  ```bash
-  make os_2b_gelu
-  ```
-
 #### Utility Commands
 
-- **`all`**: Run all vanilla test modes sequentially
+- **`all`**: Run all four modes sequentially
   ```bash
   make all
   ```
@@ -167,30 +108,15 @@ make [target]
 | Target | Activation | Dataflow | Activation Function |
 |--------|-----------|----------|-------------------|
 | `vanilla` | 4-bit | WS | ReLU |
-| `vanilla_elu` | 4-bit | WS | ELU |
-| `vanilla_leaky` | 4-bit | WS | LeakyReLU |
-| `vanilla_gelu` | 4-bit | WS | GELU |
 | `act_2b` | 2-bit | WS | ReLU |
-| `act_2b_elu` | 2-bit | WS | ELU |
-| `act_2b_leaky` | 2-bit | WS | LeakyReLU |
-| `act_2b_gelu` | 2-bit | WS | GELU |
 | `os_vanilla` | 4-bit | OS | ReLU |
-| `os_vanilla_elu` | 4-bit | OS | ELU |
-| `os_vanilla_leaky` | 4-bit | OS | LeakyReLU |
-| `os_vanilla_gelu` | 4-bit | OS | GELU |
 | `os_2b` | 2-bit | OS | ReLU |
-| `os_2b_elu` | 2-bit | OS | ELU |
-| `os_2b_leaky` | 2-bit | OS | LeakyReLU |
-| `os_2b_gelu` | 2-bit | OS | GELU |
 
 ### Compilation Flags
 
 The Makefile uses the following compilation flags:
 - **`-DACT_2BIT`**: Enable 2-bit activation mode
 - **`-DIS_OS`**: Enable Output Stationary dataflow mode
-- **`-DACT_FUNC_ELU`**: Use ELU activation function
-- **`-DACT_FUNC_LEAKY`**: Use LeakyReLU activation function
-- **`-DACT_FUNC_GELU`**: Use GELU activation function
 
 ## Manual Compilation
 
@@ -206,11 +132,11 @@ iverilog -DACT_2BIT -f filelist -o compiled
 vvp compiled
 
 # 4-bit, OS, ReLU
-iverilog -DIS_OS -f filelist -o compiled
+iverilog -DIS_OS -f filelist_os -o compiled
 vvp compiled
 
-# 2-bit, OS, ELU
-iverilog -DACT_2BIT -DIS_OS -DACT_FUNC_ELU -f filelist -o compiled
+# 2-bit, OS, ReLU
+iverilog -DACT_2BIT -DIS_OS -f filelist_os -o compiled
 vvp compiled
 ```
 
@@ -239,6 +165,6 @@ The testbench automatically selects the correct golden data based on the compila
 ## Notes
 
 - Part 3 provides full reconfigurability for both SIMD and dataflow modes
-- All activation functions (ReLU, ELU, LeakyReLU, GELU) are available in all modes
+- The activation function is ReLU. LeakyReLU, ELU and GELU are in [`Alpha6`](../../Alpha6/README.md)
 - The testbench automatically configures based on Makefile target selection
 
