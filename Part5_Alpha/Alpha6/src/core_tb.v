@@ -30,6 +30,7 @@ module core_tb;
   reg              act_2b_mode;
   // activation function mode: 00: ReLU, 01: ELU, 10: LeakyReLU, 11: GELU
   reg [1:0]        act_func_mode;
+  reg [2:0]        act_lsb;
 
   // X_MEM Ctrl (for activation.txt and weight.txt writing)
   reg        CEN_xmem = 1;
@@ -70,6 +71,7 @@ module core_tb;
     .is_os        (is_os              ),
     .act_2b_mode  (act_2b_mode        ),
     .act_func_mode(act_func_mode      ),  // activation function mode
+    .act_lsb      (act_lsb            ),  // real value of one psum LSB: 2^(act_lsb - 3)
     .kij          (kij_SFUctrl        ),  // SFU control
     .readout_start(readout_start      ),  // Output to TB
     .readout      (readout            )
@@ -93,9 +95,11 @@ module core_tb;
     `endif
     `ifdef ACT_2BIT
         act_2b_mode  = 1;  // 2-bit activation mode
+        act_lsb      = 3'd4;  // 1 LSB = 2, the learned scale of this layer is 2.457
         $display("## Running in 2-bit activation mode (ACT_2BIT defined)");
     `else
         act_2b_mode  = 0;  // 4-bit activation mode (default)
+        act_lsb      = 3'd1;  // 1 LSB = 1/4, the learned scale of this layer is 0.2506
         $display("## Running in 4-bit activation mode (ACT_2BIT not defined)");
     `endif
     `ifdef ACT_FUNC_ELU
@@ -355,12 +359,32 @@ module core_tb;
 
 
   $display("############ Output Verification Start #############"); 
+  // Expected outputs of LeakyReLU, ELU and GELU come from golden/make_activation_golden.py
   `ifdef ACT_2BIT
-    // out_file = $fopen("golden/ws2bit/output.txt", "r");
-    out_file = $fopen("golden/ws2bit/expected_output_from_psum_binary.txt", "r");
+    `ifdef ACT_FUNC_ELU
+      out_file = $fopen("golden/ws2bit/out_elu.txt", "r");
+    `elsif ACT_FUNC_LEAKY
+      out_file = $fopen("golden/ws2bit/out_leaky.txt", "r");
+    `elsif ACT_FUNC_GELU
+      out_file = $fopen("golden/ws2bit/out_gelu.txt", "r");
+    `else
+      out_file = $fopen("golden/ws2bit/expected_output_from_psum_binary.txt", "r");
+    `endif
   `else
-    out_file = $fopen("golden/ws4bit/out.txt", "r");
-  `endif  
+    `ifdef ACT_FUNC_ELU
+      out_file = $fopen("golden/ws4bit/out_elu.txt", "r");
+    `elsif ACT_FUNC_LEAKY
+      out_file = $fopen("golden/ws4bit/out_leaky.txt", "r");
+    `elsif ACT_FUNC_GELU
+      out_file = $fopen("golden/ws4bit/out_gelu.txt", "r");
+    `else
+      out_file = $fopen("golden/ws4bit/out.txt", "r");
+    `endif
+  `endif
+  if (out_file == 0) begin
+    $display("ERROR: cannot open the expected output file");
+    $finish;
+  end
   // Following three lines are to remove the first three comment lines of the file
   out_scan_file = $fscanf(out_file,"%s", answer); 
   out_scan_file = $fscanf(out_file,"%s", answer); 

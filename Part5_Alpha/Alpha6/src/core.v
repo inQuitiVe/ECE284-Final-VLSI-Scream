@@ -19,6 +19,8 @@ module core #(
   input              act_2b_mode,
   // activation function mode: 00: ReLU, 01: ELU, 10: LeakyReLU, 11: GELU
   input  [1:0]       act_func_mode,
+  // real value of one psum LSB: 2^(act_lsb - 3), used by ELU and GELU
+  input  [2:0]       act_lsb,
   // // PSUM mem ctrls from TB
   // input           CEN_pmem,
   // input           WEN_pmem,
@@ -90,6 +92,7 @@ module core #(
     .is_os        (is_os              ),
     .act_2b_mode  (act_2b_mode         ),
     .act_func_mode(act_func_mode       ),
+    .act_lsb      (act_lsb             ),
     // for SFU
     .kij          (kij                ),
     .readout_start(readout_start      ),

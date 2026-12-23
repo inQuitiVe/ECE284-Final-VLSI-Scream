@@ -22,6 +22,8 @@ module corelet #(
   input                   act_2b_mode,
   // activation function mode: 00: ReLU, 01: ELU, 10: LeakyReLU, 11: GELU
   input  [1:0]            act_func_mode,
+  // real value of one psum LSB: 2^(act_lsb - 3), used by ELU and GELU
+  input  [2:0]            act_lsb,
 
   // For SFU
   input  [3:0]            kij,
@@ -104,6 +106,7 @@ module corelet #(
     // output, valid
     .kij          (kij                     ),
     .act_func_mode(act_func_mode           ),
+    .act_lsb      (act_lsb                 ),
     .readout_start(readout_start           ),
     .readout      (readout                 )  // 16*8b
   );

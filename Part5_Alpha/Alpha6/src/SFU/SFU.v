@@ -18,6 +18,8 @@ module SFU #(
     input  [3:0]              kij,
     // activation function mode: 00: ReLU, 01: ELU, 10: LeakyReLU, 11: GELU
     input  [1:0]              act_func_mode,
+    // real value of one psum LSB: 2^(act_lsb - 3), used by ELU and GELU
+    input  [2:0]              act_lsb,
     // readout phase
     input                     readout_start, // trigger for output stage
     output [psum_bw*col-1:0]  readout        // 16*8b
@@ -70,6 +72,7 @@ module SFU #(
             ActivationFunction#(.psum_bw(psum_bw)) ActivationFunction_instance(
                 .in(Q_pmem[(i+1)*psum_bw-1 : i*psum_bw]),
                 .act_func_mode(act_func_mode),
+                .act_lsb(act_lsb),
                 .out(ActFunc_out[i])
             );
         end

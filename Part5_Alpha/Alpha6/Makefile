@@ -16,7 +16,9 @@
 #   os_2b_elu       - OS mode with 2-bit activation and ELU
 #   os_2b_leaky     - OS mode with 2-bit activation and LeakyReLU
 #   os_2b_gelu      - OS mode with 2-bit activation and GELU
-#   all             - Run all vanilla test modes
+#   activation      - Test ActivationFunction.v alone with every 16-bit input
+#   all             - Run activation and the eight WS modes
+# The os_* targets do not pass: core_tb.v of this folder drives WS data only.
 
 # Compiler and flags
 IVERILOG = iverilog
@@ -158,15 +160,22 @@ os_2b_gelu:
 	$(VVP) compiled
 
 # Run all vanilla test modes sequentially
-all: vanilla vanilla_elu vanilla_leaky vanilla_gelu
+activation:
 	@echo "=========================================="
-	@echo "All vanilla test modes completed!"
+	@echo "Running ACTIVATION test (every 16-bit input, all functions)"
+	@echo "=========================================="
+	$(IVERILOG) -o compiled_activation src/activation_tb.v src/SFU/ActivationFunction.v
+	$(VVP) compiled_activation
+
+all: activation vanilla vanilla_elu vanilla_leaky vanilla_gelu act_2b act_2b_elu act_2b_leaky act_2b_gelu
+	@echo "=========================================="
+	@echo "All WS test modes completed!"
 	@echo "=========================================="
 
 # Clean compiled files
 clean:
 	@echo "Cleaning compiled files..."
-	rm -f compiled core_tb.vcd
+	rm -f compiled compiled_activation core_tb.vcd core_tb_2bit.vcd core_tb_vanilla.vcd
 	@echo "Clean completed!"
 
 # View waveform (requires gtkwave)
@@ -193,25 +202,26 @@ help:
 	@echo "  act_2b_leaky   - 2-bit activation mode with LeakyReLU"
 	@echo "  act_2b_gelu    - 2-bit activation mode with GELU"
 	@echo ""
-	@echo "OS vanilla modes (4-bit activation, OS mode):"
+	@echo "OS vanilla modes (do not pass, core_tb.v drives WS data only):"
 	@echo "  os_vanilla      - OS mode with vanilla settings (ReLU)"
 	@echo "  os_vanilla_elu  - OS mode with ELU activation"
 	@echo "  os_vanilla_leaky- OS mode with LeakyReLU activation"
 	@echo "  os_vanilla_gelu - OS mode with GELU activation"
 	@echo ""
-	@echo "OS 2-bit modes (2-bit activation, OS mode):"
+	@echo "OS 2-bit modes (do not pass, same reason):"
 	@echo "  os_2b           - OS mode with 2-bit activation (ReLU)"
 	@echo "  os_2b_elu       - OS mode with 2-bit activation and ELU"
 	@echo "  os_2b_leaky     - OS mode with 2-bit activation and LeakyReLU"
 	@echo "  os_2b_gelu      - OS mode with 2-bit activation and GELU"
 	@echo ""
 	@echo "Other targets:"
-	@echo "  all             - Run all vanilla test modes sequentially"
+	@echo "  activation      - Test ActivationFunction.v alone with every 16-bit input"
+	@echo "  all             - Run activation and the eight WS modes"
 	@echo "  clean           - Remove compiled files and VCD"
 	@echo "  view            - View waveform with gtkwave"
 	@echo "  help            - Show this help message"
 
-.PHONY: vanilla vanilla_elu vanilla_leaky vanilla_gelu \
+.PHONY: activation vanilla vanilla_elu vanilla_leaky vanilla_gelu \
         act_2b act_2b_elu act_2b_leaky act_2b_gelu \
         os_vanilla os_vanilla_elu os_vanilla_leaky os_vanilla_gelu \
         os_2b os_2b_elu os_2b_leaky os_2b_gelu \
