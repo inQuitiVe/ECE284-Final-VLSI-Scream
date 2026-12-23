@@ -7,7 +7,7 @@ module mac (out, a, b0, b1, c, act_2b_mode);
     input signed  [bw-1:0]      a;  // activation
     input signed  [bw-1:0]      b0, b1;  // weight
     input signed  [psum_bw-1:0] c;
-    input                       act_2b_mode;   // 0 = 2-bit act, 1 = 4-bit act
+    input                       act_2b_mode;   // 0 = 4-bit act, 1 = 2-bit act
 
     wire          [2:0]         a_lo_pad, a_hi_pad;
     wire signed   [psum_bw-1:0] psum;

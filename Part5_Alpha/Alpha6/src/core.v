@@ -8,13 +8,17 @@ module core #(
   input  reset,
 
   // high level instructions from TB
-  input [1:0] inst_w,
+  input [2:0] inst_w,
 
   // L0 mem ctrls from TB
   input              CEN_xmem,
   input              WEN_xmem,
   input [10:0]       A_xmem,
   input [bw*col-1:0] D_xmem,  // 32b
+  input              CEN_wmem,
+  input              WEN_wmem,
+  input [7:0]       A_wmem,
+  input [2*row*bw-1:0] D_wmem,  // 32b
   input              is_os,
   input              act_2b_mode,
   // activation function mode: 00: ReLU, 01: ELU, 10: LeakyReLU, 11: GELU
@@ -34,6 +38,8 @@ module core #(
 
   // Wires
   wire [row*bw-1:0] L0fifo_data_in;  // 32b
+  wire [2*row*bw-1:0] ififo_weight_in;  // 32b
+
 
   // PSUM mem
   wire [psum_bw*col-1:0] Q_pmem;  // 128b
@@ -43,7 +49,7 @@ module core #(
   wire [3:0]             r_A_pmem;  // w=16
   wire [psum_bw*col-1:0] D_pmem;  // 128b
 
-  reg [1:0] inst_w_D1;  // due to memory's latency, inst_w has to be delayed 1 cycle before passing into corelet.v
+  reg [2:0] inst_w_D1;  // due to memory's latency, inst_w has to be delayed 1 cycle before passing into corelet.v
   always @ (posedge clk) begin
     inst_w_D1 <= inst_w;
   end
@@ -67,6 +73,17 @@ module core #(
     .Q   (L0fifo_data_in     )  // 32 bit
   );
 
+  sram_64b_w256 W_MEM_instance (
+    // given by core_tb
+    .CLK (clk                ),
+    .D   (D_wmem             ),
+    .CEN (CEN_wmem           ),
+    .WEN (WEN_wmem           ),
+    .A   (A_wmem             ),
+    // connect to corelet vector_in
+    .Q   (ififo_weight_in     )  // 32 bit
+  );
+
   sram_128b_w16_RW P_MEM_instance (
     .CLK  (clk                ),
     .ren  (ren_pmem           ),
@@ -82,6 +99,7 @@ module core #(
     .reset        (reset              ),
     .inst_w       (inst_w_D1          ),
     .vector_data_in(L0fifo_data_in    ),
+    .weight_in    (ififo_weight_in          ),
     // data in and ctrl signal for PSUM SRAM
     .Q_pmem       (Q_pmem             ),
     .ren_pmem     (ren_pmem           ),

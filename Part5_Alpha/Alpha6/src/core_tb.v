@@ -63,11 +63,15 @@ module core_tb;
   core #(.bw(bw), .psum_bw(psum_bw), .col(mac_col), .row(row)) core_instance (
     .clk          (clk                ),
     .reset        (reset              ),
-    .inst_w       (inst_w             ),  // high level instructions from TB
+    .inst_w       ({1'b0, inst_w}     ),  // high level instructions from TB, inst_w[2] flushes OS psums
     .CEN_xmem     (CEN_xmem           ),  // x_mem ctrls from TB
     .WEN_xmem     (WEN_xmem           ),
     .A_xmem       (A_xmem             ),
     .D_xmem       (D_xmem             ),
+    .CEN_wmem     (1'b1               ),  // weight memory is used in OS mode only
+    .WEN_wmem     (1'b1               ),
+    .A_wmem       (8'd0               ),
+    .D_wmem       ({2*row*bw{1'b0}}   ),
     .is_os        (is_os              ),
     .act_2b_mode  (act_2b_mode        ),
     .act_func_mode(act_func_mode      ),  // activation function mode
