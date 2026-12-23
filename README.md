@@ -100,7 +100,7 @@ A pass produces 16 output positions in WS and 8 in OS. A MAC is useful when it c
 | 4-bit | 91.51% | 92.09% |
 | 2-bit | 90.44% | 90.60% |
 
-These values were measured again from the saved checkpoints. The report lists 91.53% and 92.13% at 4 bits and 90.67% at 2 bits.
+These values were measured from the checkpoints in the git history of this repository.
 
 **Hardware cost.** Cyclone 10 GX, from the synthesis table in the [report](Part6_Report/ECE284_report.pdf):
 
@@ -125,7 +125,7 @@ The report calls the two designs Vanilla and Mixed. It gives total power only, w
 | `Alpha3` | Huffman decoder, one bit per cycle | Stand-alone testbench, symbols 0 to 7 |
 | `Alpha4` | 2×2 max pooling and bias in the SFU | Tested |
 | `Alpha5` | Batch norm folded into weights and bias, with max pooling | Tested |
-| `Alpha6` | Selectable activation function | ReLU, LeakyReLU, ELU and GELU tested in WS at 4 and 2 bits, and with every 16-bit input ([README](Part5_Alpha/Alpha6/README.md)) |
+| `Alpha6` | Selectable activation function | ReLU, LeakyReLU, ELU and GELU tested in all four modes, and with every 16-bit input ([README](Part5_Alpha/Alpha6/README.md)) |
 | `Alpha7` | SFU state machine | Description only |
 | `Alpha8` | Training code for VGG16 and ConvNeXt | Software only |
 
@@ -148,7 +148,7 @@ Part2_SIMD/             WS with 2-bit and 4-bit activations
 Part3_Reconfigurable/   WS and OS with both precisions (start here)
 Part4_Poster/           poster
 Part5_Alpha/            extensions
-Part6_Report/           report
+Part6_Report/           report, revised after submission, with its LaTeX source
 Part7_ProgressReport/   progress report
 docs/figures/           figures of this page and their sources
 ```
