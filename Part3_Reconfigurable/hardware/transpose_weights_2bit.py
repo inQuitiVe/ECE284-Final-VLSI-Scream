@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Transpose weight files from golden/os2bit/ref/ to golden/os2bit/
+Transpose weight files from datafiles/os2bit/ref/ to datafiles/os2bit/
 Converts col-row format to row-col format (transpose) for 2-bit mode
 """
 
@@ -88,8 +88,8 @@ def transpose_weight_file(input_file, output_file):
 
 def main():
     # Paths
-    ref_dir = "golden/os2bit/ref"
-    output_dir = "golden/os2bit"
+    ref_dir = "datafiles/os2bit/ref"
+    output_dir = "datafiles/os2bit"
     
     # Create output directory if it doesn't exist
     os.makedirs(output_dir, exist_ok=True)

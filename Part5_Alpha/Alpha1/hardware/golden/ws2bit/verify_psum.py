@@ -77,7 +77,8 @@ def read_output_file(filename):
                 col_vals.append(val)
             else:
                 col_vals.append(0)
-        outputs.append(col_vals)
+        # The leftmost value of each 8-channel group is channel 7: reorder to channel 0..15
+        outputs.append(col_vals[7::-1] + col_vals[15:7:-1])
     
     return outputs
 
