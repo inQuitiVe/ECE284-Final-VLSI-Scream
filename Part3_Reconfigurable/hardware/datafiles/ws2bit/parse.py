@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """
-Parse script to convert weight files from from_yufan format to ws4bit format
+Parse script to convert weight files from the PyTorch export to the array layout
 Converts:
   - weight_tile_0_kij_0.txt -> weight_itile0_otile0_kij0.txt
   - Changes comment format from "time" to "col"
+  - Transposes each 8x8 tile: the export writes one input channel per line,
+    the array loads one output channel (column) per line
 """
 
 import os
@@ -15,21 +17,21 @@ FROM_DIR = "from_yufan"
 OUTPUT_DIR = "../ws2bit"
 
 def convert_weight_file(input_file, output_file):
-    """Convert a single weight file from from_yufan format to ws4bit format"""
+    """Convert a single weight file from the export layout to the array layout"""
     try:
         with open(input_file, 'r') as f:
             lines = f.readlines()
         
         # Convert comment lines: time -> col
-        converted_lines = []
-        for line in lines:
-            if line.startswith('#'):
-                # Replace "time" with "col" in comments
-                converted_line = line.replace('time', 'col')
-                converted_lines.append(converted_line)
-            else:
-                # Keep data lines as is
-                converted_lines.append(line)
+        converted_lines = [line.replace('time', 'col') for line in lines if line.startswith('#')]
+        
+        # tile[in_ch][out_ch], 4-bit values; the leftmost value of a line is channel 7
+        data = [line.strip() for line in lines if line.strip() and not line.startswith('#')]
+        tile = [[line[4*i:4*i+4] for i in range(8)][::-1] for line in data]
+        
+        # Transpose: line = out_ch (column), leftmost value = in_ch 7 (row 7)
+        for out_ch in range(8):
+            converted_lines.append(''.join(tile[in_ch][out_ch] for in_ch in range(7, -1, -1)) + '\n')
         
         # Write to output file
         os.makedirs(os.path.dirname(output_file), exist_ok=True)
@@ -52,8 +54,8 @@ def convert_filename(from_yufan_name):
     
     Mapping:
         tile_0 -> itile0_otile0
-        tile_1 -> itile0_otile1
-        tile_2 -> itile1_otile0
+        tile_1 -> itile1_otile0
+        tile_2 -> itile0_otile1
         tile_3 -> itile1_otile1
     """
     # Pattern: weight_tile_<tile>_kij_<kij>.txt
@@ -64,13 +66,13 @@ def convert_filename(from_yufan_name):
         
         # Mapping: tile -> (itile, otile)
         # 0 -> (0, 0)
-        # 1 -> (0, 1)
-        # 2 -> (1, 0)
+        # 1 -> (1, 0)
+        # 2 -> (0, 1)
         # 3 -> (1, 1)
         tile_to_itile_otile = {
             0: (0, 0),
-            1: (0, 1),
-            2: (1, 0),
+            1: (1, 0),
+            2: (0, 1),
             3: (1, 1)
         }
         

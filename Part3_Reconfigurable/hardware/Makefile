@@ -5,6 +5,7 @@
 #   os_vanilla   - OS mode with vanilla settings
 #   os_2b        - OS mode with 2-bit activation
 #   all          - Run all test modes (default)
+#   switch       - Run all four modes back to back on one core instance
 
 # Compiler and flags
 IVERILOG = iverilog
@@ -14,6 +15,7 @@ VIEWER = gtkwave
 # File list (relative to sim/ directory)
 FILELIST = filelist
 FILELIST_WS = filelist_ws
+FILELIST_SWITCH = filelist_switch
 
 # Default target
 .DEFAULT_GOAL := all
@@ -56,6 +58,14 @@ all: vanilla act_2b os_vanilla os_2b
 	@echo "All test modes completed!"
 	@echo "=========================================="
 
+# All 12 changes between modes on one core instance (about one minute)
+switch:
+	@echo "=========================================="
+	@echo "Running mode-switching test"
+	@echo "=========================================="
+	cd sim && $(IVERILOG) -f $(FILELIST_SWITCH) -o compiled
+	cd sim && $(VVP) compiled
+
 # Clean compiled files
 clean:
 	@echo "Cleaning compiled files..."
@@ -84,8 +94,9 @@ help:
 	@echo "  os_vanilla   - OS mode with vanilla settings"
 	@echo "  os_2b        - OS mode with 2-bit activation"
 	@echo "  all          - Run all test modes sequentially (default)"
+	@echo "  switch       - Run all four modes back to back on one core instance"
 	@echo "  clean        - Remove compiled files and VCD"
 	@echo "  view         - View waveform with gtkwave"
 	@echo "  help         - Show this help message"
 
-.PHONY: vanilla act_2b os_vanilla os_2b all clean view help
+.PHONY: vanilla act_2b os_vanilla os_2b all switch clean view help

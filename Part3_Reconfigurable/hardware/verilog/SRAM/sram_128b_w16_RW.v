@@ -11,6 +11,7 @@ module sram_128b_w16_RW (CLK, D, Q, ren, wen, w_A, r_A);
   input  [3:0] r_A;
   output [127:0] Q;
   parameter num = 16;
+  reg [127:0] memory [num-1:0];
 
    //   debug wire
    wire [15:0] out_och0_nij0 = memory[0][15:0];
@@ -40,7 +41,6 @@ module sram_128b_w16_RW (CLK, D, Q, ren, wen, w_A, r_A);
    wire [15:0] out_nij15 = memory[15][15:0];
 
 
-  reg [127:0] memory [num-1:0];
   reg [3:0] add_q;
   assign Q = memory[add_q];
 

@@ -6,8 +6,8 @@ IVERILOG = iverilog
 VVP = vvp
 VIEWER = gtkwave
 
-# File list
-FILELIST = sim/filelist
+# File list (relative to sim/ directory)
+FILELIST = filelist
 
 # Default target
 .DEFAULT_GOAL := vanilla
@@ -17,19 +17,19 @@ vanilla:
 	@echo "=========================================="
 	@echo "Running VANILLA mode (default)"
 	@echo "=========================================="
-	$(IVERILOG) -f $(FILELIST) -o compiled
-	$(VVP) compiled
+	cd sim && $(IVERILOG) -f $(FILELIST) -o compiled
+	cd sim && $(VVP) compiled
 
 # Clean compiled files
 clean:
 	@echo "Cleaning compiled files..."
-	rm -f compiled core_tb.vcd
+	rm -f sim/compiled sim/core_tb.vcd
 	@echo "Clean completed!"
 
 # View waveform (requires gtkwave)
 view:
-	@if [ -f core_tb.vcd ]; then \
-		$(VIEWER) core_tb.vcd & \
+	@if [ -f sim/core_tb.vcd ]; then \
+		$(VIEWER) sim/core_tb.vcd & \
 	else \
 		echo "Error: core_tb.vcd not found. Please run a test first."; \
 	fi

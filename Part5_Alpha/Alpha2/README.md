@@ -1,3 +1,19 @@
+## Zero gating
+A PE that receives a zero operand sets a 1-bit flag and keeps its operand register unchanged. The multiplier inputs then do not toggle, the PE forwards zero to the east and passes the psum through. The gating is inside `mac_tile.v`; `mac_row.v` and `mac_array.v` are the same as in Part 1.
+
+To count the avoided register loads:
+```bash
+cd hardware/
+iverilog -s core_tb -s gating_probe -f filelist -o compiled src/gating_probe.v
+vvp compiled
+```
+With the test vectors in `golden/`, the 64 PEs load the operand register 2,160 times in 20,736 execute cycles.
+
+To prove with Yosys that the gated PE and the PE of Part 1 are equal in every cycle for every input:
+```bash
+yosys formal/mac_tile_equiv.ys
+```
+
 
 ## Testbench Usage
 Ihe instructions are same as what we used in class.

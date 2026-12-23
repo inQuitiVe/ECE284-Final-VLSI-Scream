@@ -1,0 +1,66 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,calc,backgrounds}
+\definecolor{ink}{HTML}{1F2933}
+\definecolor{mute}{HTML}{5F6B7A}
+\definecolor{memf}{HTML}{E9EDF2}
+\definecolor{unit}{HTML}{DCE9F8}
+\definecolor{unitl}{HTML}{2F6DB5}
+\definecolor{osf}{HTML}{FCE8D5}
+\definecolor{osl}{HTML}{C2590C}
+\definecolor{pe}{HTML}{8DB8E8}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontsize{7}{8}\selectfont,text=ink,
+  box/.style={draw=unitl,fill=unit,line width=.5pt,rounded corners=1.5pt,align=center,inner sep=1pt},
+  mem/.style={draw=mute,fill=memf,line width=.5pt,rounded corners=1.5pt,align=center,inner sep=1pt,minimum width=1.25cm},
+  os/.style={draw=osl,fill=osf},
+  flow/.style={-{Stealth[length=4pt,width=3.6pt]},line width=.8pt,draw=unitl},
+  osflow/.style={flow,draw=osl,dashed,dash pattern=on 2.6pt off 1.4pt},
+  ctl/.style={-{Stealth[length=3.4pt,width=3pt]},line width=.5pt,draw=mute},
+  w/.style={font=\fontsize{5.6}{6}\selectfont,text=mute,inner sep=1pt},
+  sig/.style={font=\fontsize{6}{7}\ttfamily\selectfont,text=ink,inner sep=1pt}]
+% containers
+\begin{scope}[on background layer]
+\draw[draw=mute,line width=.6pt,rounded corners=4pt,fill=white] (0,-.62) rectangle (7.44,5.62);
+\draw[draw=unitl,line width=.6pt,rounded corners=4pt,fill=unit!28] (1.95,-.42) rectangle (7.24,5.16);
+\end{scope}
+\node[anchor=west,font=\fontsize{7.5}{8}\bfseries\selectfont] at (.08,5.40) {core};
+\node[anchor=east,font=\fontsize{7.5}{8}\bfseries\selectfont,text=unitl] at (7.16,4.93) {corelet};
+% array
+\foreach \r in {0,...,7}{\foreach \c in {0,...,7}{
+  \fill[pe,rounded corners=.5pt] ({3.45+\c*.25},{3.55-\r*.25}) rectangle ++(.2,.2);}}
+\foreach \c in {0,...,7}{\fill[unitl,rounded corners=.5pt] ({3.45+\c*.25},3.05) rectangle ++(.2,.2);}
+\draw[draw=unitl,line width=.6pt,rounded corners=2pt] (3.37,1.72) rectangle (5.48,3.83);
+\fill[ink,rounded corners=.5pt] (5.20,3.05) rectangle ++(.2,.2);
+\node[anchor=west,inner sep=1pt] at (5.62,3.70) {MAC array};
+\node[anchor=west,w] at (5.62,3.46) {8 rows of 8 PEs};
+\draw[mute,line width=.4pt] (5.40,3.15) -- (5.70,3.15) -- (5.70,2.93);
+\node[anchor=north west,align=left,w] at (5.62,2.93) {{\color{ink}PE, per cycle:}\\[1pt]one 4-bit MAC\\or two 2-bit MACs};
+% units
+\node[box,minimum width=.62cm,minimum height=2.11cm] (l0) at (2.52,2.775) {L0\\FIFO};
+\node[box,os,minimum width=2.11cm,minimum height=.46cm] (ii) at (4.425,4.47) {Weight FIFO};
+\node[box,minimum width=2.11cm,minimum height=.46cm] (of) at (4.425,1.10) {Output FIFO};
+\node[box,minimum width=2.11cm,minimum height=.62cm] (sfu) at (4.425,.12) {SFU\\[-1pt]{\fontsize{5.6}{6}\selectfont accumulate, ReLU}};
+% memories
+\node[mem,os,minimum height=.62cm] (wm) at (.85,4.47) {WMEM\\[-1pt]{\fontsize{5.6}{6}\selectfont OS weights}};
+\node[w,text=osl] at (2.62,4.33) {OS only};
+\node[mem,minimum height=.95cm] (xm) at (.85,2.775) {XMEM\\[-1pt]{\fontsize{5.6}{6}\selectfont activations,}\\[-1.5pt]{\fontsize{5.6}{6}\selectfont WS weights}};
+\node[mem,minimum height=.62cm] (pm) at (.85,.12) {PMEM\\[-1pt]{\fontsize{5.6}{6}\selectfont psums}};
+% flows
+\draw[osflow] (wm) -- (ii) node[w,above,pos=.62]{64};
+\draw[osflow] (ii) -- (4.425,3.83) node[w,right,midway]{64};
+\draw[flow] (xm) -- (l0) node[w,above,pos=.32]{32};
+\draw[flow] (l0) -- (3.37,2.775) node[w,above,midway]{32};
+\draw[flow] (4.425,1.72) -- (of) node[w,right,midway]{128};
+\draw[flow] (of) -- (sfu) node[w,right,midway]{128};
+\draw[flow,{Stealth[length=4pt,width=3.6pt]}-{Stealth[length=4pt,width=3.6pt]}] (pm) -- (sfu) node[w,above,pos=.62]{128};
+% control and output
+\foreach \y/\n in {4.62/{inst\_w},4.32/{is\_os},4.02/{act\_2b\_mode},3.72/{reset}}{
+  \draw[ctl] (7.76,\y) -- (7.24,\y); \node[sig,anchor=west] at (7.78,\y) {\n};}
+\draw[ctl] (7.76,.34) -- (sfu.east |- 0,.34); \node[sig,anchor=west] at (7.78,.34) {kij};
+\draw[ctl] (7.76,.12) -- (sfu.east |- 0,.12); \node[sig,anchor=west] at (7.78,.10) {readout\_start};
+\draw[flow] (sfu.east |- 0,-.12) -- (7.76,-.12); \node[sig,anchor=west] at (7.78,-.14) {readout};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,35 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ink}{HTML}{1F2933}\definecolor{mute}{HTML}{5F6B7A}\definecolor{memf}{HTML}{E9EDF2}
+\definecolor{unit}{HTML}{DCE9F8}\definecolor{unitl}{HTML}{2F6DB5}\definecolor{osf}{HTML}{FCE8D5}\definecolor{osl}{HTML}{C2590C}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\fontsize{7}{8}\selectfont,text=ink,
+  half/.style={minimum width=.95cm,minimum height=.42cm,line width=.5pt,inner sep=1pt},
+  hi/.style={half,draw=unitl,fill=unit},
+  lo/.style={half,draw=osl,fill=osf},
+  op/.style={draw=ink,circle,inner sep=0pt,minimum size=.36cm,line width=.5pt,fill=white},
+  bx/.style={draw=ink,line width=.5pt,rounded corners=1.5pt,minimum height=.36cm,inner sep=2.5pt,fill=white},
+  f/.style={-{Stealth[length=3.6pt,width=3.2pt]},line width=.6pt,draw=mute},
+  c/.style={font=\fontsize{5.8}{6.6}\selectfont,text=mute,align=center}]
+\newcommand{\pe}[7]{% x-offset, title, a-high, a-low, shift, result, w style of the high half
+\begin{scope}[shift={(#1,0)}]
+\node[anchor=west,font=\fontsize{8}{9}\bfseries\selectfont] at (-.08,3.06) {#2};
+\node[#7,anchor=west] (ah) at (0,2.42) {#3}; \node[#7,anchor=west] (wh) at (0,1.88) {4-bit $w_h$};
+\node[lo,anchor=west] (al) at (0,1.02) {#4}; \node[lo,anchor=west] (wl) at (0,.48) {4-bit $w_l$};
+\node[op] (m1) at (1.55,2.15) {$\times$}; \node[op] (m2) at (1.55,.75) {$\times$};
+\node[bx] (sh) at (2.32,2.15) {#5};
+\node[op] (ad) at (2.95,1.45) {$+$};
+\node[anchor=south,inner sep=1pt] (pi) at (2.95,2.62) {$p_{\mathrm{in}}$};
+\node[anchor=west,inner sep=1pt] (po) at (3.42,1.45) {$p_{\mathrm{out}}$};
+\draw[f] (ah.east) -- (m1); \draw[f] (wh.east) -- (m1); \draw[f] (al.east) -- (m2); \draw[f] (wl.east) -- (m2);
+\draw[f] (m1) -- (sh); \draw[f] (sh) -- (ad); \draw[f] (m2) -- (ad); \draw[f] (pi) -- (ad); \draw[f] (ad) -- (po);
+\node[c,anchor=north west,align=left] at (-.08,.14) {#6};
+\end{scope}}
+\pe{0}{4-bit mode}{2-bit $a_h$}{2-bit $a_l$}{$\ll 2$}{$a_h$, $a_l$ are halves of one activation, $w_h=w_l$:\\{\color{ink}\bfseries one 4-bit MAC per cycle}}{lo}
+\pe{4.75}{2-bit mode}{2-bit $a_h$}{2-bit $a_l$}{$\ll 0$}{$a_h$, $a_l$ are two input channels, own weights:\\{\color{ink}\bfseries two 2-bit MACs per cycle}}{hi}
+\draw[mute!45,line width=.4pt] (4.3,-.35) -- (4.3,3.15);
+\end{tikzpicture}
+\end{document}
