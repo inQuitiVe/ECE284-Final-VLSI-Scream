@@ -39,6 +39,9 @@ reg [8*50:1] psum_file_name;
 reg [psum_bw*col-1:0] answer;
 integer psum_file, psum_scan_file ; // file_handler
 integer out_file, out_scan_file ; // file_handler
+`ifdef BIAS_TEST
+integer bias_file, bias_scan_file ; // file_handler
+`endif
 integer captured_data; 
 integer t, i, j, k, kij, psum_int;
 integer error;
@@ -88,6 +91,15 @@ initial begin
   readout_start = 0;
 
   bias = {(psum_bw*col){1'b0}};
+`ifdef BIAS_TEST
+  bias_file = $fopen("golden/bias.txt", "r");
+  // Following three lines are to remove the first three comment lines of the file
+  bias_scan_file = $fscanf(bias_file,"%s", answer);
+  bias_scan_file = $fscanf(bias_file,"%s", answer);
+  bias_scan_file = $fscanf(bias_file,"%s", answer);
+  bias_scan_file = $fscanf(bias_file,"%128b", bias);
+  $display("## bias = %h", bias);
+`endif
 
   $dumpfile("alpha4_tb.vcd");
   $dumpvars(0, alpha4_tb);
@@ -177,7 +189,11 @@ initial begin
   end
   
 
+`ifdef BIAS_TEST
+  out_file = $fopen("golden/out_bias.txt", "r");
+`else
   out_file = $fopen("golden/out.txt", "r");  
+`endif
   // Following three lines are to remove the first three comment lines of the file
   out_scan_file = $fscanf(out_file,"%s", answer); 
   out_scan_file = $fscanf(out_file,"%s", answer); 

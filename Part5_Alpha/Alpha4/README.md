@@ -53,5 +53,10 @@ irun compiled
 3. After accumulation of kij=8, SFU enters a state that performs MaxPool and ReLU, and save the result in output memory
 4. TB sends a readout signal.
 
-#### Notes
-The golden pattern files didn't include bias pattern because we're running out of time. A zero vector is fed to the bias input among all testcases. Nonetheless, the golden pattern effectly validates accumulation, Maxpool and ReLU of SFU. We believe the expression of bias adding is trivial enough to be correct.
+#### Bias test
+The default run feeds a zero bias. To test the bias path, use the biases in `golden/bias.txt`:
+```bash
+iverilog -DBIAS_TEST -f filelist -o compiled
+vvp compiled
+```
+`golden/make_bias_golden.py` computes the expected output `golden/out_bias.txt` without using the RTL.
