@@ -4,13 +4,13 @@
 
 ## 4 bits Model 
 
-- It achieves **91.53%** accuracy
+- It achieves **91.51%** accuracy
 
-- **VGG16 Model with BN in all layers** achieves an accuracy of **92.13%**
+- **VGG16 Model with BN in all layers** achieves an accuracy of **92.09%**
 
 ## 2 bit Model
 
-- It achieves **90.67%** accuracy
+- It achieves **90.44%** accuracy
 
 ## Shapes of txt Files
 

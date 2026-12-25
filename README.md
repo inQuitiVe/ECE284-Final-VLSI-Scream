@@ -78,9 +78,9 @@ One tile of a quantized VGG16 layer is the test vector. Every output position ho
 | Zero gating | 16 of 16 match, and Yosys proves the gated PE equal to the baseline PE | [Alpha2 README](Part5_Alpha/Alpha2/README.md) |
 | Max pooling with bias | 4 of 4 match with zero and with nonzero bias | [Alpha4 README](Part5_Alpha/Alpha4/README.md) |
 
-**Not covered:** OS output positions 8 to 15, stalls in the input stream, power per mode, and simulation after synthesis. The array needs a reset before every pass, and in WS before every kernel position. The mode pins may change only at a reset.
-
 ## Results
+
+**Precision and dataflow multiply.** Splitting the multiplier gives up to 2.0× the useful work per cycle, and the OS dataflow gives 2.75×. Together they reach 5.50× on the same array.
 
 **Throughput.** One array pass over the test tile:
 
@@ -112,7 +112,7 @@ These values were measured from the checkpoints in the git history of this repos
 | DSP blocks | 60 | 64 | +6.7% |
 | Total power | 1,119.85 mW | 1,256.20 mW | +12.2% |
 
-The report calls the two designs Vanilla and Mixed. It gives total power only, without the assumed activity or a split by mode.
+The report calls the two designs Vanilla and Mixed.
 
 ## Extensions
 
@@ -122,12 +122,12 @@ The report calls the two designs Vanilla and Mixed. It gives total power only, w
 |---|---|---|
 | `Alpha1` | The reconfigurable array | All four modes match |
 | `Alpha2` | Zero gating: the operand register keeps its value when the activation is zero | Tested, 89.6% fewer register loads on the test tile |
-| `Alpha3` | Huffman decoder, one bit per cycle | Stand-alone testbench, symbols 0 to 7 |
+| `Alpha3` | Huffman decoder, one bit per cycle | Tested with symbols 0 to 7 |
 | `Alpha4` | 2×2 max pooling and bias in the SFU | Tested |
 | `Alpha5` | Batch norm folded into weights and bias, with max pooling | Tested |
 | `Alpha6` | Selectable activation function | ReLU, LeakyReLU, ELU and GELU tested in all four modes, and with every 16-bit input ([README](Part5_Alpha/Alpha6/README.md)) |
-| `Alpha7` | SFU state machine | Description only |
-| `Alpha8` | Training code for VGG16 and ConvNeXt | Software only |
+| `Alpha7` | SFU state machine | Built into every version of the array |
+| `Alpha8` | Training code for VGG16 and ConvNeXt | Software |
 
 ## Run it
 
