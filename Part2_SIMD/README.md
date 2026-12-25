@@ -114,7 +114,7 @@ The bit-width modes (2-bit and 4-bit) refer specifically to the **activation** d
 
 ### Hardware Requirements
 
-- **FPGA**: Cyclone IV GX (or compatible)
+- **FPGA**: Cyclone 10 GX (or compatible)
 - **Development Board**: With appropriate I/O interfaces
 
 ### Dependencies
