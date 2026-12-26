@@ -1,5 +1,9 @@
 # Reconfigurable 2-Bit / 4-Bit Systolic Array
 
+![Module hierarchy: memories, FIFOs, MAC array and SFU](docs/figures/hierarchy.svg)
+
+*The 8×8 array with its memories. Each processing element computes one 4-bit or two 2-bit multiply-accumulates per cycle. The numbers on the arrows are bus widths in bits.*
+
 An 8×8 systolic array for CNN inference that switches between 4-bit and 2-bit activations, and between weight-stationary (WS) and output-stationary (OS) dataflow.
 
 A network that tolerates 2-bit activations should run faster than a 4-bit one. On a fixed 4-bit array it does not, because each multiplier still finishes one operation per cycle. This design turns the lower precision into speed:
@@ -28,11 +32,9 @@ Counted for a 3×3 kernel on one 6×6 input tile, without reset, fill and drain 
 | Partial-sum memory | 0.25 KB, against 5.06 KB if every partial sum were stored |
 | FPGA | Cyclone 10 GX, 125 MHz, 9,062 LUTs, 64 DSP blocks |
 
-![Module hierarchy: memories, FIFOs, MAC array and SFU](docs/figures/hierarchy.svg)
+In the diagram at the top, `inst_w` selects weight loading, execution or the OS flush, and `kij` is the kernel position (0 to 8). The testbench drives these pins and the memory addresses.
 
-Bus widths are in bits. `inst_w` selects weight loading, execution or the OS flush, and `kij` is the kernel position (0 to 8). The testbench drives these pins and the memory addresses.
-
-## What we built
+## How it was built
 
 | Stage | Work | Where |
 |---|---|---|
