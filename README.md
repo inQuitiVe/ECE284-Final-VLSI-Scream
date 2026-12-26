@@ -150,7 +150,7 @@ Part2_SIMD/             WS with 2-bit and 4-bit activations
 Part3_Reconfigurable/   WS and OS with both precisions (start here)
 Part4_Poster/           poster
 Part5_Alpha/            extensions
-Part6_Report/           report, revised after submission, with its LaTeX source
+Part6_Report/           report, with its LaTeX source
 Part7_ProgressReport/   progress report
 docs/figures/           figures of this page and their sources
 ```
